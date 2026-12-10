@@ -1,0 +1,17 @@
+# Compiled binaries
+itdr
+itdr.exe
+*.exe
+*.o
+*.out
+
+# Files generated when the program runs
+findings_report.txt
+watchlist.txt
+
+# Zip files used to send work between teammates
+*.zip
+
+# Editor folders
+.vscode/
+.idea/

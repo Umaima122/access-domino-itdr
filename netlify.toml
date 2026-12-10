@@ -1,0 +1,15 @@
+# Netlify settings for Access Domino.
+# Netlify builds the website from the frontend/ folder. The build script compiles
+# the team's C++ files (in the repository root) into WebAssembly first.
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/engine/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
