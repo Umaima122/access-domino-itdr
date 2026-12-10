@@ -1,7 +1,7 @@
 # Access Domino ITDR & EDR
 
 **Excess Privilege and Escalation Attempt Detector with EDR Telemetry**
-Introduction to Cybersecurity, Fall 2026, Air University, Islamabad
+Programming Fundamentals (CS-111), Fall 2026, Air University, Islamabad
 
 Access Domino is a C++ program that models an organization's accounts, groups, resources and endpoints as a permission graph. It finds how an attacker could hop from an ordinary account to a protected target, flags access that nobody asked for, scans event logs for suspicious behaviour (including endpoint process events), scores each account's risk, and exports a findings report.
 
