@@ -293,7 +293,7 @@ void exportReport(const std::vector<Entity>& entities,
     }
 
     out << "ACCESS DOMINO ITDR & EDR - FINDINGS REPORT" << std::endl;
-    out << "Programming Fundamentals (CS-111), Air University, Islamabad" << std::endl;
+    out << "Introduction to Cybersecurity, Air University, Islamabad" << std::endl;
     out << std::endl;
 
     out << "1. SUMMARY" << std::endl;

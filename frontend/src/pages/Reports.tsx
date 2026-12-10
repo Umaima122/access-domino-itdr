@@ -109,7 +109,7 @@ export default function Reports() {
               <div style={{ letterSpacing: '0.2em', fontSize: 11, color: '#4a5f78' }}>ITDR & EDR · SECURITY ASSESSMENT REPORT</div>
             </div>
             <div style={{ textAlign: 'right', fontSize: 11.5, color: '#4a5f78' }}>
-              CS-111 Programming Fundamentals
+              Introduction to Cybersecurity
               <br />
               Air University, Islamabad
               <br />

@@ -1,4 +1,4 @@
-// itdr.h - Shared contract for the Access Domino ITDR & EDR project (CS-111)
+// itdr.h - Shared contract for the Access Domino ITDR & EDR project (Introduction to Cybersecurity)
 // RULE: nobody edits this file without telling the Team Lead (Umaima).
 #ifndef ITDR_H
 #define ITDR_H
