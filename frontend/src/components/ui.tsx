@@ -4,17 +4,28 @@ import type { Entity, Severity } from '../engine/types';
 import { SEVERITY_COLOR, TYPE_COLOR } from '../lib/format';
 
 export function Logo({ size = 40 }: { size?: number }) {
+  // BluOrb mark: a glowing blue sphere with an orbit ring and a scan arc.
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="lg-a" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5fb2ff" />
-          <stop offset="1" stopColor="#1b6fdc" />
+        <radialGradient id="orb-core" cx="0.38" cy="0.34" r="0.7">
+          <stop offset="0" stopColor="#bfe6ff" />
+          <stop offset="0.35" stopColor="#4aa8ff" />
+          <stop offset="0.8" stopColor="#1557c9" />
+          <stop offset="1" stopColor="#0b2f78" />
+        </radialGradient>
+        <linearGradient id="orb-ring" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#18C9E8" stopOpacity="0.2" />
+          <stop offset="0.5" stopColor="#18C9E8" />
+          <stop offset="1" stopColor="#18C9E8" stopOpacity="0.2" />
         </linearGradient>
       </defs>
-      <path d="M32 5 L59 57 H45 L32 31 L19 57 H5 Z" fill="none" stroke="url(#lg-a)" strokeWidth="3.4" strokeLinejoin="round" />
-      <path d="M32 18 L50 53" stroke="#238DFF" strokeWidth="1.4" opacity="0.6" />
-      <path d="M32 31 L40.5 48 H23.5 Z" fill="#18C9E8" opacity="0.9" />
+      <circle cx="32" cy="32" r="19" fill="url(#orb-core)" />
+      <ellipse cx="32" cy="32" rx="19" ry="6.5" fill="none" stroke="#9fd6ff" strokeOpacity="0.35" strokeWidth="1" />
+      <path d="M32 13 C24 20 24 44 32 51" fill="none" stroke="#9fd6ff" strokeOpacity="0.3" strokeWidth="1" />
+      <ellipse cx="32" cy="32" rx="29" ry="10" fill="none" stroke="url(#orb-ring)" strokeWidth="2" transform="rotate(-24 32 32)" />
+      <circle cx="56.5" cy="22" r="2.6" fill="#18C9E8" />
+      <ellipse cx="25" cy="24" rx="5" ry="3" fill="#ffffff" opacity="0.45" transform="rotate(-30 25 24)" />
     </svg>
   );
 }

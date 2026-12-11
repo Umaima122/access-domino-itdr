@@ -1,13 +1,13 @@
-# Access Domino ITDR & EDR
+# BluOrb ITDR & EDR
 
 **Excess Privilege and Escalation Attempt Detector with EDR Telemetry**
 Programming Fundamentals (CS-111), Fall 2026, Air University, Islamabad
 
-Access Domino is a C++ program that models an organization's accounts, groups, resources and endpoints as a permission graph. It finds how an attacker could hop from an ordinary account to a protected target, flags access that nobody asked for, scans event logs for suspicious behaviour (including endpoint process events), scores each account's risk, and exports a findings report.
+BluOrb is a C++ program that models an organization's accounts, groups, resources and endpoints as a permission graph. It finds how an attacker could hop from an ordinary account to a protected target, flags access that nobody asked for, scans event logs for suspicious behaviour (including endpoint process events), scores each account's risk, and exports a findings report.
 
 The same C++ code also powers the **website** in `frontend/`. During the build it is compiled to **WebAssembly**, so the browser runs the team's real functions (no JavaScript copy of the algorithms).
 
-**Live demo:** _add your Netlify link here, for example https://access-domino-itdr.netlify.app_
+**Live demo:** https://bluorb.netlify.app
 
 ## Features
 
@@ -21,17 +21,21 @@ The same C++ code also powers the **website** in `frontend/`. During the build i
 - 2-D activity heatmap in 4-hour blocks
 - Combined risk score, watchlist file and binary search check
 - Findings report with remediation recommendations
-- Web interface with 10 pages: Command Center, Access Graph, Attack Paths, Excess Access, What-If, Threat Detection, Endpoint Detection, Risk Intelligence, Watchlist and Reports
+- **Live attack simulation**: stages a 4-stage intrusion (password guessing, discovery, privilege escalation, action on target) along an account's BFS path and shows which alerts fire and how the risk score jumps
+- Web interface with 11 pages: Command Center, Access Graph, Attack Paths, Excess Access, What-If, Threat Detection, Endpoint Detection, Risk Intelligence, Watchlist, Reports and Attack Simulation
+- **GUI / CLI switch** on the website: the CLI mode runs the real C++ text menu in the browser
 
 ## Project structure
 
 ```text
-access-domino-itdr/
+bluorb-itdr/
 ├── README.md
 ├── .gitignore
 ├── netlify.toml        Website build settings for Netlify
 ├── itdr.h              Shared header: constants, enums, structs, function signatures
-├── main.cpp            9-option CLI menu with input validation
+├── main.cpp            Entry point: loads data, starts the menu
+├── cli_menu.cpp        10-option text menu with input validation (also used by the website's CLI mode)
+├── attack_sim.cpp      Live attack simulation
 ├── loader.cpp          Parsing and data loading
 ├── graph_search.cpp    Linear search, entity permissions, BFS attack path
 ├── excess_access.cpp   Excess access report and what-if simulation
@@ -54,11 +58,11 @@ access-domino-itdr/
 Requires g++ with C++11 support. Run from the project folder so that `data/` is found.
 
 ```bash
-g++ -std=c++11 -Wall -Wextra -o itdr *.cpp
-./itdr
+g++ -std=c++11 -Wall -Wextra -o bluorb *.cpp
+./bluorb
 ```
 
-On Windows (MinGW) the same command works and produces `itdr.exe`.
+On Windows (MinGW) the same command works and produces `bluorb.exe`.
 
 ## Run the website on your own computer (optional)
 
@@ -70,13 +74,13 @@ npm install
 npm run dev
 ```
 
-`npm run dev` and `npm run build` first run `scripts/build-engine.mjs`, which compiles `loader.cpp`, `graph_search.cpp`, `excess_access.cpp`, `detect.cpp`, `risk_report.cpp` and `frontend/engine/wasm_bridge.cpp` into `public/engine/engine.wasm` with Clang (a WebAssembly build of Clang installed from npm, so no C++ compiler needs to be installed). It also copies `data/*.txt` next to it.
+`npm run dev` and `npm run build` first run `scripts/build-engine.mjs`, which compiles every `.cpp` file in the project root except `main.cpp` (including `cli_menu.cpp` and `attack_sim.cpp`) and `frontend/engine/wasm_bridge.cpp` into `public/engine/engine.wasm` with Clang (a WebAssembly build of Clang installed from npm, so no C++ compiler needs to be installed). It also copies `data/*.txt` next to it.
 
 ## How the website talks to C++
 
 1. The browser downloads `engine.wasm` and the five data files.
 2. The C++ `loadData()` reads the files with `std::ifstream` from a small in-memory file system.
-3. The website calls one exported function, `ad_call("command")`, for example `path A01` or `whatif G01 G04`.
+3. The website calls one exported function, `bo_call("command")`, for example `path A01`, `whatif G01 G04` or `attack alice 03:00`.
 4. `wasm_bridge.cpp` runs the team's functions (`findAttackPath`, `whatIfSimulation`, `detectSuspiciousActivity`, `binarySearchWatchlist`, `exportReport` and others) and returns the results as JSON. Anything those functions print is returned too and shown in the "C++ OUTPUT" panels.
 
 ## Deploying (Netlify)
@@ -95,7 +99,20 @@ Netlify reads `netlify.toml`: it builds from `frontend/`, runs `npm run build` a
 | 6 | Activity heatmap |
 | 7 | Risk ranking and watchlist (writes `watchlist.txt`) |
 | 8 | Export findings report (writes `findings_report.txt`) |
-| 9 | Exit |
+| 9 | Simulate a live attack (asks for an account and a start time) |
+| 0 | Exit |
+
+## Switching between GUI and CLI
+
+- **On the website:** use the **GUI | CLI** switch in the top bar (or press **Ctrl + `**). CLI mode opens a terminal that runs the same `runMenu()` from `cli_menu.cpp`, compiled to WebAssembly. Type a number and press Enter. **GUI** takes you back to the page you were on.
+- **On your computer:** the CLI is `./bluorb` in a terminal; the GUI is the website.
+
+## Simulating an attack
+
+- **Website:** open **11 Attack Simulation**, pick an account (alice is the best demo), choose 03:00 or 14:00 and press **Launch attack**. The attacker's actions appear step by step and each alert pops up as its rule fires. At the end, **Cut this permission** opens the What-If page with the fix already applied.
+- **C++ menu:** choose option **9**, enter `alice`, then `03:00`.
+
+The simulated events go into a copy of the event list, so `data/events.txt` is never changed.
 
 ## Data file formats
 
@@ -171,7 +188,7 @@ Rank  Account  Name        Excess  AlertPts    Score  Watchlist
 
 | Member | Roll no. | Contribution |
 |---|---|---|
-| Umaima Tabarak Qureshi (Team Lead) | 2603582 | `main.cpp`, `risk_report.cpp`, `itdr.h`, website (`frontend/`), README, integration |
+| Umaima Tabarak Qureshi (Team Lead) | 2603582 | `main.cpp`, `cli_menu.cpp`, `attack_sim.cpp`, `risk_report.cpp`, `itdr.h`, website (`frontend/`), README, integration |
 | Muhammad Moiz Nasir | 2603585 | `loader.cpp`, `data/` |
 | Zark Saeed Khan Lodhi | 2603633 | `graph_search.cpp` |
 | Arooj Kashif | 2603657 | `excess_access.cpp` |

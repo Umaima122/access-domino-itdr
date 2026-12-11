@@ -1,9 +1,9 @@
 {
-  "name": "access-domino-frontend",
+  "name": "bluorb-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Access Domino ITDR & EDR web interface. Runs the team's C++ engine in the browser through WebAssembly.",
+  "description": "BluOrb ITDR & EDR web interface. Runs the team's C++ engine in the browser through WebAssembly.",
   "scripts": {
     "engine": "node scripts/build-engine.mjs",
     "dev": "node scripts/build-engine.mjs && vite",

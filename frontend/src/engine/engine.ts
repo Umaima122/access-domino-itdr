@@ -1,19 +1,19 @@
 // Loads engine.wasm (the team's C++ code compiled to WebAssembly) and talks to
-// it through the ad_call() function exported by engine/wasm_bridge.cpp.
+// it through the bo_call() function exported by engine/wasm_bridge.cpp.
 //
 // The C++ code reads data/*.txt with std::ifstream. In the browser those files
 // live in a small in-memory file system provided by a WASI shim.
 import { Directory, File, OpenFile, PreopenDirectory, WASI, ConsoleStdout } from '@bjorn3/browser_wasi_shim';
-import type { PathResult, PermsResult, ReportResult, SearchResult, Snapshot, WhatIfResult } from './types';
+import type { AttackResult, CliResult, PathResult, PermsResult, ReportResult, SearchResult, Snapshot, WhatIfResult } from './types';
 
 export const DATA_FILES = ['entities.txt', 'permissions.txt', 'needs.txt', 'events.txt', 'rules.txt'] as const;
 
 interface EngineExports {
   memory: WebAssembly.Memory;
-  ad_alloc(size: number): number;
-  ad_free(ptr: number): void;
-  ad_call(ptr: number): number;
-  ad_result_len(): number;
+  bo_alloc(size: number): number;
+  bo_free(ptr: number): void;
+  bo_call(ptr: number): number;
+  bo_result_len(): number;
 }
 
 export interface CallLog {
@@ -73,17 +73,17 @@ export class Engine {
     return new Engine(ex, load.console, dataText, wasmBuf.byteLength);
   }
 
-  /** Sends one command string to ad_call() and parses the JSON reply. */
+  /** Sends one command string to bo_call() and parses the JSON reply. */
   raw<T>(request: string): T {
     const t0 = performance.now();
     const bytes = this.enc.encode(request);
-    const ptr = this.ex.ad_alloc(bytes.length);
+    const ptr = this.ex.bo_alloc(bytes.length);
     const mem = new Uint8Array(this.ex.memory.buffer);
     mem.set(bytes, ptr);
     mem[ptr + bytes.length] = 0;
-    const res = this.ex.ad_call(ptr);
-    this.ex.ad_free(ptr);
-    const len = this.ex.ad_result_len();
+    const res = this.ex.bo_call(ptr);
+    this.ex.bo_free(ptr);
+    const len = this.ex.bo_result_len();
     const text = this.dec.decode(new Uint8Array(this.ex.memory.buffer, res, len));
     this.calls.push({ request, ms: performance.now() - t0, at: new Date() });
     if (this.calls.length > 50) this.calls.shift();
@@ -112,5 +112,13 @@ export class Engine {
   }
   report(): ReportResult {
     return this.raw<ReportResult>('report');
+  }
+  /** Live attack simulation (attack_sim.cpp). time is "HH:MM". */
+  attack(idOrName: string, time: string): AttackResult {
+    return this.raw<AttackResult>(`attack ${this.word(idOrName)} ${this.word(time) || '03:00'}`);
+  }
+  /** CLI mode: runs the real C++ text menu with every line typed so far as std::cin. */
+  cli(lines: string[]): CliResult {
+    return this.raw<CliResult>(`cli\n${lines.join('\n')}`);
   }
 }

@@ -1,4 +1,4 @@
-// itdr.h - Shared contract for the Access Domino ITDR & EDR project (CS-111)
+// itdr.h - Shared contract for the BluOrb ITDR & EDR project (CS-111)
 // RULE: nobody edits this file without telling the Team Lead (Umaima).
 #ifndef ITDR_H
 #define ITDR_H
@@ -181,5 +181,37 @@ void exportReport(const std::vector<Entity>& entities,
                   const std::vector<Alert>& sortedAlerts);
 // Prints an alert table to any stream (std::cout or a file).
 void printAlerts(const std::vector<Alert>& alerts, std::ostream& out);
+
+// ---------------------------------------------------------------
+// Umaima - attack_sim.cpp (live attack simulation)
+// ---------------------------------------------------------------
+// One simulated attacker action plus the kill-chain stage it belongs to.
+struct AttackStep {
+    Event ev;
+    std::string stage;     // e.g. "INITIAL ACCESS"
+    std::string note;      // what the attacker is doing, in plain words
+};
+// Builds a staged attack for one ACCOUNT, starting at startMinutes, that
+// follows the account's BFS attack path. pathOut gets the path (may be
+// empty when no protected target is reachable). Returns false if the
+// account is not an ACCOUNT or the start time is invalid.
+bool buildAttackScenario(const std::vector<Entity>& entities, int attackerIdx, int startMinutes,
+                         std::vector<AttackStep>& steps, std::vector<int>& pathOut);
+// Copies the real events and inserts the attack events in time order
+// (custom insertion sort), so the detection rules can run on both.
+void mergeAttackEvents(const std::vector<Event>& events, const std::vector<AttackStep>& steps,
+                       std::vector<Event>& merged);
+// Menu option 9: asks for an account and a start time, plays the attack,
+// re-runs detection and risk scoring, and prints what changed. The data
+// files are never modified.
+void simulateAttack(const std::vector<Entity>& entities, const std::vector<Need>& needs,
+                    const std::vector<Event>& events, const std::vector<Rule>& rules);
+
+// ---------------------------------------------------------------
+// Umaima - cli_menu.cpp (the text menu, shared by ./bluorb and the
+// website's CLI mode)
+// ---------------------------------------------------------------
+void runMenu(std::vector<Entity>& entities, std::vector<Permission>& perms,
+             std::vector<Need>& needs, std::vector<Event>& events, std::vector<Rule>& rules);
 
 #endif

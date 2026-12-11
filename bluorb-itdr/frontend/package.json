@@ -1,0 +1,35 @@
+{
+  "name": "bluorb-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BluOrb ITDR & EDR web interface. Runs the team's C++ engine in the browser through WebAssembly.",
+  "scripts": {
+    "engine": "node scripts/build-engine.mjs",
+    "dev": "node scripts/build-engine.mjs && vite",
+    "build": "node scripts/build-engine.mjs && tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
+    "cytoscape": "^3.35.0",
+    "d3-geo": "^3.1.2",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.21.9",
+    "@types/d3-geo": "^3.1.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@yowasp/clang": "^22.0.0-git20695-13",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

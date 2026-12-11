@@ -292,7 +292,7 @@ void exportReport(const std::vector<Entity>& entities,
         if (rows[i].score >= WATCHLIST_THRESHOLD) onWatchlist++;
     }
 
-    out << "ACCESS DOMINO ITDR & EDR - FINDINGS REPORT" << std::endl;
+    out << "BLUORB ITDR & EDR - FINDINGS REPORT" << std::endl;
     out << "Programming Fundamentals (CS-111), Air University, Islamabad" << std::endl;
     out << std::endl;
 

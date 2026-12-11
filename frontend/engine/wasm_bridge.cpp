@@ -9,7 +9,7 @@
 //
 // This file is compiled together with loader.cpp, graph_search.cpp,
 // excess_access.cpp, detect.cpp and risk_report.cpp (everything except
-// main.cpp) into engine.wasm. The website calls ad_call("command ...")
+// main.cpp) into engine.wasm. The website calls bo_call("command ...")
 // and receives JSON text back.
 //
 // The bridge does NOT re-implement the algorithms. Every result comes
@@ -17,7 +17,8 @@
 //   loadData, findEntityIndex, printEntityPermissions, findAttackPath,
 //   generateExcessAccessReport, whatIfSimulation, detectSuspiciousActivity,
 //   sortAlerts, buildHeatmap, buildRiskRows, buildWatchlist,
-//   binarySearchWatchlist, rankRiskAndWatchlist, exportReport.
+//   binarySearchWatchlist, rankRiskAndWatchlist, exportReport,
+//   buildAttackScenario, mergeAttackEvents, simulateAttack, runMenu.
 // Whatever those functions print to std::cout is captured and sent to
 // the website too, so the "C++ console" panel shows their real output.
 // =====================================================================
@@ -531,19 +532,174 @@ static std::string cmdReport() {
 }
 
 // ---------------------------------------------------------------------
+// Live attack simulation (attack_sim.cpp). Returns the attack steps, the
+// alerts and risk table before and after, and which alerts are new.
+// ---------------------------------------------------------------------
+static std::string cmdAttack(const std::string& who, const std::string& when) {
+    int a = findEntityIndex(gEntities, who);
+    if (a == NOT_FOUND) {
+        return "{\"ok\":false,\"error\":" + jstr("Entity '" + who + "' not found.") + "}";
+    }
+    if (gEntities[a].type != ACCOUNT) {
+        return "{\"ok\":false,\"error\":" + jstr(gEntities[a].id + " is not an ACCOUNT. Only accounts can be attackers.") + "}";
+    }
+    int start = timeToMinutes(when);
+    std::vector<AttackStep> steps;
+    std::vector<int> path;
+    if (!buildAttackScenario(gEntities, a, start, steps, path)) {
+        return "{\"ok\":false,\"error\":" + jstr("Invalid time '" + when + "'. Use HH:MM between 00:00 and 23:43.") + "}";
+    }
+
+    std::string console;
+    {
+        Capture cap(gEntities[a].id + "\n" + when + "\n");
+        simulateAttack(gEntities, gNeeds, gEvents, gRules);
+        console = cap.text();
+    }
+
+    std::vector<int> excessCount;
+    generateExcessAccessReport(gEntities, gNeeds, excessCount, false);
+
+    std::vector<Alert> before;
+    detectSuspiciousActivity(gEntities, gEvents, gRules, before);
+    sortAlerts(before);
+    std::vector<RiskRow> rowsBefore;
+    buildRiskRows(gEntities, excessCount, before, rowsBefore);
+
+    std::vector<Event> merged;
+    mergeAttackEvents(gEvents, steps, merged);
+    std::vector<Alert> after;
+    detectSuspiciousActivity(gEntities, merged, gRules, after);
+    sortAlerts(after);
+    std::vector<RiskRow> rowsAfter;
+    buildRiskRows(gEntities, excessCount, after, rowsAfter);
+
+    std::vector<int> fresh;
+    for (size_t i = 0; i < after.size(); i++) {
+        bool seen = false;
+        for (size_t j = 0; j < before.size() && !seen; j++) {
+            seen = before[j].accountId == after[i].accountId && before[j].ruleName == after[i].ruleName &&
+                   before[j].minutes == after[i].minutes;
+        }
+        if (!seen) fresh.push_back((int)i);
+    }
+
+    std::string r = "{\"ok\":true,\"attacker\":" + jint(a) + ",\"start\":" + jint(start) +
+                    ",\"path\":" + intList(path) + ",\"steps\":[";
+    for (size_t i = 0; i < steps.size(); i++) {
+        if (i) r += ",";
+        const Event& e = steps[i].ev;
+        r += "{\"minutes\":" + jint(e.minutes) + ",\"time\":" + jstr(e.timeStr) + ",\"account\":" +
+             jint(e.accountIdx) + ",\"action\":" + jstr(actionName(e.action)) + ",\"target\":" +
+             jint(e.targetIdx) + ",\"result\":" + jstr(e.result == DENIED ? "DENIED" : "ALLOWED") +
+             ",\"stage\":" + jstr(steps[i].stage) + ",\"note\":" + jstr(steps[i].note) + "}";
+    }
+    r += "],\"before\":{\"alerts\":" + alertsJson(before) + ",\"risk\":" + riskJson(rowsBefore) + "}";
+    r += ",\"after\":{\"alerts\":" + alertsJson(after) + ",\"risk\":" + riskJson(rowsAfter) + "}";
+    r += ",\"newAlerts\":" + intList(fresh) + ",\"console\":" + jstr(console) + "}";
+    return r;
+}
+
+// ---------------------------------------------------------------------
+// CLI mode: runs the real text menu (cli_menu.cpp, the same code as
+// ./bluorb). The website sends every line typed so far; the menu is run
+// from the start with those lines as std::cin. Each line is echoed into
+// the output like a real terminal, and the output is cut at the point
+// where the program asks for the next line that has not been typed yet.
+// ---------------------------------------------------------------------
+class ReplayInput : public std::streambuf {
+public:
+    ReplayInput(const std::vector<std::string>& lines, std::ostringstream& echo)
+        : lines_(lines), next_(0), echo_(echo), waiting_(false), cut_(0) {}
+    bool waiting() const { return waiting_; }
+    size_t cut() const { return cut_; }
+
+protected:
+    int underflow() {
+        if (gptr() < egptr()) return traits_type::to_int_type(*gptr());
+        if (next_ >= lines_.size()) {
+            if (!waiting_) {
+                waiting_ = true;
+                cut_ = echo_.str().size();
+            }
+            return traits_type::eof();
+        }
+        cur_ = lines_[next_++] + "\n";
+        echo_ << cur_;
+        setg(&cur_[0], &cur_[0], &cur_[0] + cur_.size());
+        return traits_type::to_int_type(*gptr());
+    }
+
+private:
+    std::vector<std::string> lines_;
+    size_t next_;
+    std::ostringstream& echo_;
+    std::string cur_;
+    bool waiting_;
+    size_t cut_;
+};
+
+static std::string cmdCli(const std::string& typed) {
+    std::vector<std::string> lines;
+    std::string line;
+    std::istringstream is(typed);
+    while (std::getline(is, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
+        lines.push_back(line);
+    }
+
+    std::ostringstream out;
+    ReplayInput input(lines, out);
+    std::streambuf* oldOut = std::cout.rdbuf(out.rdbuf());
+    std::streambuf* oldIn = std::cin.rdbuf(&input);
+    std::cin.clear();
+
+    // the same steps as main.cpp
+    std::vector<Entity> entities;
+    std::vector<Permission> perms;
+    std::vector<Need> needs;
+    std::vector<Event> events;
+    std::vector<Rule> rules;
+    std::cout << "Loading data from data/ ..." << std::endl;
+    bool ok = loadData(entities, perms, needs, events, rules);
+    if (!ok) {
+        std::cout << "Could not load the data files." << std::endl;
+    } else {
+        std::cout << std::endl;
+        runMenu(entities, perms, needs, events, rules);
+    }
+
+    std::cout.rdbuf(oldOut);
+    std::cin.rdbuf(oldIn);
+    std::cin.clear();
+
+    // loadData above re-filled permMatrix from the same files, so the
+    // website's shared data stays identical.
+    std::string text = out.str();
+    bool exited = !input.waiting();
+    if (!exited) text = text.substr(0, input.cut());
+    return "{\"ok\":true,\"exited\":" + jbool(exited) + ",\"output\":" + jstr(text) + "}";
+}
+
+// ---------------------------------------------------------------------
 // Exported C interface
 // ---------------------------------------------------------------------
 extern "C" {
 
-EXPORT("ad_alloc") char* ad_alloc(int size) { return new char[size + 1]; }
-EXPORT("ad_free") void ad_free(char* p) { delete[] p; }
-EXPORT("ad_result_len") int ad_result_len() { return (int)gResult.size(); }
+EXPORT("bo_alloc") char* bo_alloc(int size) { return new char[size + 1]; }
+EXPORT("bo_free") void bo_free(char* p) { delete[] p; }
+EXPORT("bo_result_len") int bo_result_len() { return (int)gResult.size(); }
 
-EXPORT("ad_call") const char* ad_call(const char* request) {
+EXPORT("bo_call") const char* bo_call(const char* request) {
     std::vector<std::string> w = splitWords(request ? request : "");
     std::string cmd = w.empty() ? "" : w[0];
 
     if (cmd == "load") gResult = cmdLoad();
+    else if (cmd == "cli" && gLoaded) {
+        std::string req(request);
+        size_t nl = req.find('\n');
+        gResult = cmdCli(nl == std::string::npos ? "" : req.substr(nl + 1));
+    }
     else if (!gLoaded) gResult = "{\"ok\":false,\"error\":\"Data is not loaded.\"}";
     else if (cmd == "snapshot") gResult = cmdSnapshot();
     else if (cmd == "perms" && w.size() == 2) gResult = cmdPerms(w[1]);
@@ -551,6 +707,7 @@ EXPORT("ad_call") const char* ad_call(const char* request) {
     else if (cmd == "whatif" && w.size() == 3) gResult = cmdWhatIf(w[1], w[2]);
     else if (cmd == "search" && w.size() == 2) gResult = cmdSearch(w[1]);
     else if (cmd == "report") gResult = cmdReport();
+    else if (cmd == "attack" && w.size() == 3) gResult = cmdAttack(w[1], w[2]);
     else gResult = "{\"ok\":false,\"error\":" + jstr("Unknown command: " + cmd) + "}";
     return gResult.c_str();
 }

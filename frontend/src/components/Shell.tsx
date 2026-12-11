@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, BarChart3, Bell, CalendarDays, FileText, GitFork, Home, Menu, Monitor, Search, Shield, SlidersHorizontal, Star, User, Waypoints,
+  AlertTriangle, BarChart3, Bell, CalendarDays, FileText, GitFork, Home, LayoutDashboard, Menu, Monitor, Search, Shield, SlidersHorizontal, Skull, Star, TerminalSquare, User, Waypoints,
 } from 'lucide-react';
 import { useEngine } from '../engine/EngineContext';
 import { Emblem, Logo } from './ui';
@@ -18,7 +18,38 @@ export const NAV = [
   { to: '/risk-intelligence', label: 'Risk Intelligence', icon: BarChart3 },
   { to: '/watchlist', label: 'Watchlist', icon: Star },
   { to: '/reports', label: 'Reports', icon: FileText },
+  { to: '/attack-simulation', label: 'Attack Simulation', icon: Skull },
 ];
+
+/** GUI | CLI switch. Remembers the last GUI page so switching back returns there. */
+let lastGuiPath = '/dashboard';
+function ModeToggle() {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const cli = loc.pathname === '/cli';
+  if (!cli) lastGuiPath = loc.pathname + loc.search;
+  useEffect(() => {
+    // Ctrl + ` switches mode from anywhere
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === '`') {
+        e.preventDefault();
+        nav(cli ? lastGuiPath : '/cli');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cli, nav]);
+  return (
+    <div className="mode-toggle" role="group" aria-label="Interface mode" title="Switch between the website (GUI) and the C++ text menu (CLI). Shortcut: Ctrl + `">
+      <button className={cli ? '' : 'on'} onClick={() => nav(lastGuiPath)} aria-pressed={!cli}>
+        <LayoutDashboard size={13} /> GUI
+      </button>
+      <button className={cli ? 'on' : ''} onClick={() => nav('/cli')} aria-pressed={cli}>
+        <TerminalSquare size={13} /> CLI
+      </button>
+    </div>
+  );
+}
 
 function Clock() {
   const [now, setNow] = useState(new Date());
@@ -132,9 +163,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <div className="brand">
           <Logo size={44} />
           <div className="brand-word">
-            ACCESS
-            <br />
-            DOMINO
+            BLUORB
           </div>
         </div>
         <div className="brand-sub">
@@ -177,6 +206,8 @@ export default function Shell({ children }: { children: ReactNode }) {
           </button>
           <GlobalSearch />
           <div className="spacer" />
+          <ModeToggle />
+          <span className="top-sep" />
           <span className="top-chip" title={status.state === 'ready' ? 'The team’s C++ code is running in this browser as WebAssembly' : ''}>
             <span className={`dot ${status.state === 'ready' ? 'live' : status.state === 'error' ? 'bad' : 'warn'}`} />
             <span style={{ color: status.state === 'ready' ? 'var(--status-healthy)' : 'var(--accent-amber)', fontWeight: 600, letterSpacing: '0.04em' }}>
